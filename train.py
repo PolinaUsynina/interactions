@@ -41,71 +41,76 @@ def parse_args(args):
     return parser.parse_args(args)
 
 
-def train(args=None):
+
+def train(config=None, callbacks=None, enable_checkpointing=True,
+          logger=True, skip_dir_check=False):
     seed_everything(42)
-    if args is None:
-        args = sys.argv[1:]
-        args = parse_args(args)
-        config = load_config(args.config)
-    else:
-        config = args
+
+    # --- CLI-режим (как было) ---
+    if config is None or isinstance(config, str):
+        if config is None:
+            args = parse_args(sys.argv[1:])
+            config_path = args.config
+        else:
+            config_path = config
+        config = load_config(config_path)
 
     config['save_path'] = os.path.join(
-        config['exp_path'],
-        config['project'],
-        config['exp_name']
+        config['exp_path'], config['project'], config['exp_name']
     )
 
-    check_dir(config['save_path'])
+    if not skip_dir_check:
+        check_dir(config['save_path'])
     os.makedirs(config['save_path'], exist_ok=True)
 
-    tensorboard_logger = TensorBoardLogger(
-        config['save_path'],
-        name='metrics'
+    tensorboard_logger = (
+        TensorBoardLogger(config['save_path'], name='metrics')
+        if logger else False
     )
 
-    # --- ИЗМЕНЕНО: сохраняем датасет train, чтобы взять его скейлеры для val ---
-    train_loader, train_ds = get_train_dl_ds(
-        config,
-        mode='train'
-    )
-
-    # --- ИЗМЕНЕНО: передаём train-скейлеры в val (без re-fit на val!) ---
+    train_loader, train_ds = get_train_dl_ds(config, mode='train')
     val_loader, _ = get_train_dl_ds(
-        config,
-        mode="val",
+        config, mode="val",
         feature_scaler=train_ds.feature_scaler,
         target_scaler=train_ds.target_scaler,
     )
 
     model = TrainPipeline(
-        config=config,
-        train_loader=train_loader,
-        val_loader=val_loader
+        config=config, train_loader=train_loader, val_loader=val_loader
     )
 
-    checkpoint_callback = ModelCheckpoint(
-        dirpath=config['save_path'],
-        save_last=True,
-        every_n_epochs=1,
-        save_top_k=1,
-        save_weights_only=False,          # --- ИЗМЕНЕНО: сохранять target_mean/scale ---
-        save_on_train_epoch_end=False,
-        **config['checkpoint']
-    )
+    all_callbacks = list(callbacks or [])
+    if logger:
+        all_callbacks.append(LearningRateMonitor(logging_interval='epoch'))
 
-    callbacks = [
-        LearningRateMonitor(logging_interval='epoch'),
-        checkpoint_callback
-    ]
+    checkpoint_callback = None
+    if enable_checkpointing:
+        checkpoint_callback = ModelCheckpoint(
+            dirpath=config['save_path'],
+            save_last=True,
+            every_n_epochs=1,
+            save_top_k=1,
+            save_weights_only=False,
+            save_on_train_epoch_end=False,
+            **config['checkpoint'],
+        )
+        all_callbacks.append(checkpoint_callback)
 
     trainer = Trainer(
-        callbacks=callbacks,
+        callbacks=all_callbacks,
         logger=tensorboard_logger,
-        **config['trainer']
+        enable_checkpointing=enable_checkpointing,
+        **config['trainer'],
     )
     trainer.fit(model)
 
-
-if __name__ == "__main__":
-    train()
+    # --- ВОЗВРАТ МЕТРИКИ ---
+    monitor = config['checkpoint']['monitor']
+    if checkpoint_callback is not None and checkpoint_callback.best_model_score is not None:
+        return float(checkpoint_callback.best_model_score)
+    if monitor in trainer.callback_metrics:
+        return float(trainer.callback_metrics[monitor])
+    raise RuntimeError(
+        f"Metric '{monitor}' not found. "
+        f"Available: {list(trainer.callback_metrics.keys())}"
+    )

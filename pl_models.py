@@ -20,7 +20,8 @@ class TrainPipeline(L.LightningModule):
         super().__init__()
         self.config = config
 
-        self.model = PulsarNet()
+        dropout = config.get('model', {}).get('dropout', 0.2)
+        self.model = PulsarNet(dropout=dropout)
         
         if config['weights'] is not None:
             state_dict = torch.load(config['weights'], map_location='cpu')['state_dict']
@@ -147,7 +148,7 @@ class TestPipeline(L.LightningModule):
         super().__init__()
         self.config = config
 
-        self.model = PulsarNet()
+        self.model = PulsarNet(dropout=config.get('model', {}).get('dropout', 0.2))
         ckpt = torch.load(config['weights'], map_location='cpu')
         self.load_state_dict(ckpt['state_dict'], strict=True)
 

@@ -3,7 +3,7 @@ from torch import nn
 
 
 class PulsarNet(torch.nn.Module):
-    def __init__(self):
+    def __init__(self, dropout=0.2):
         super().__init__()
 
         #define layers
@@ -22,7 +22,7 @@ class PulsarNet(torch.nn.Module):
             nn.Linear(64, 32),
             nn.BatchNorm1d(32),
             nn.ReLU(),
-            nn.Dropout(p=0.2),
+            nn.Dropout(p=dropout),
             nn.Linear(32, 1)
         )
         

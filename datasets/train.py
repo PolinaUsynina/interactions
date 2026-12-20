@@ -64,11 +64,14 @@ class TrainDataset(Dataset):
 
     def __getitem__(self, idx):
         # pulsar_data = [RM_real, TARGET] 
+        aug = self.config.get('augmentation', {})
+        
         pulsar_dataset = self.dataset[PULSAR_COLS].copy()
 
         if self.mode == 'train':
-            noise_factor = 0.05
-            pulsar_dataset[TARGET] = pulsar_dataset[TARGET] + noise_factor * np.random.randn(len(pulsar_dataset[TARGET]))
+            
+            target_noise = float(aug.get('target_noise', 0.05))
+            pulsar_dataset[TARGET] = pulsar_dataset[TARGET] + target_noise * np.random.randn(len(pulsar_dataset[TARGET]))
 
         pulsar_data_arr = pulsar_dataset.iloc[idx].to_numpy()
         features_arr = self.dataset[FEATURES].iloc[idx].to_numpy()
@@ -77,8 +80,9 @@ class TrainDataset(Dataset):
         features = torch.from_numpy(features_arr).to(torch.float32)
 
         if self.mode == 'train':
-            noise_factor = 0.3
-            features += noise_factor * torch.randn_like(features)
+            
+            feat_noise = float(aug.get('feat_noise', 0.3))
+            features += feat_noise * torch.randn_like(features)
             idx = torch.as_tensor(idx).long()
 
         return {'features': features, 'pulsar_data': pulsar_data, 'idx': idx}

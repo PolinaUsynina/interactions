@@ -30,6 +30,13 @@ weights:
 dataloader:
   batch_size: 128
   num_workers: 2
+  
+model:
+  dropout: 0.2
+
+augmentation:
+  feat_noise: 0.3
+  target_noise: 0.05
 
 optimizer: adam
 optimizer_params:
