@@ -27,7 +27,8 @@ class TrainPipeline(L.LightningModule):
             state_dict = torch.load(config['weights'], map_location='cpu')['state_dict']
             self.load_state_dict(state_dict, strict=True)
             
-        self.criterion = RMLoss()
+        delta = config.get('loss_params', {}).get('delta', 1.0)
+        self.criterion = RMLoss(delta=delta)
         metrics = MetricCollection([MeanAbsoluteError()])
         self.train_metrics = metrics.clone(postfix="/train")
         self.valid_metrics = metrics.clone(postfix="/val")
