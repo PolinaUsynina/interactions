@@ -12,7 +12,7 @@ val: "J0814_full.csv"
 test: "J2219_full.csv"
 
 # exp params
-exp_name: 1_vs_1
+exp_name: exp
 project: neural_iono
 
 trainer:

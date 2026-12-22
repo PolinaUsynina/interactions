@@ -63,30 +63,23 @@ class TrainDataset(Dataset):
         return len(self.dataset)
 
     def __getitem__(self, idx):
-        # pulsar_data = [RM_real, TARGET] 
         aug = self.config.get('augmentation', {})
-        
-        pulsar_dataset = self.dataset[PULSAR_COLS].copy()
+
+        row_pulsar = self.dataset[PULSAR_COLS].iloc[idx].to_numpy().copy()
+        row_feat   = self.dataset[FEATURES].iloc[idx].to_numpy().copy()
 
         if self.mode == 'train':
-            
             target_noise = float(aug.get('target_noise', 0.05))
-            pulsar_dataset[TARGET] = pulsar_dataset[TARGET] + target_noise * np.random.randn(len(pulsar_dataset[TARGET]))
+            feat_noise   = float(aug.get('feat_noise', 0.3))
+            row_pulsar[1] += target_noise * np.random.randn()
+            row_feat      += feat_noise * np.random.randn(len(row_feat))
 
-        pulsar_data_arr = pulsar_dataset.iloc[idx].to_numpy()
-        features_arr = self.dataset[FEATURES].iloc[idx].to_numpy()
+        pulsar_data = torch.from_numpy(row_pulsar).to(torch.float32)
+        features    = torch.from_numpy(row_feat).to(torch.float32)
+        idx_t       = torch.as_tensor(idx).long()
 
-        pulsar_data = torch.from_numpy(pulsar_data_arr).to(torch.float32)
-        features = torch.from_numpy(features_arr).to(torch.float32)
-
-        if self.mode == 'train':
+        return {'features': features, 'pulsar_data': pulsar_data, 'idx': idx_t}
             
-            feat_noise = float(aug.get('feat_noise', 0.3))
-            features += feat_noise * torch.randn_like(features)
-            idx = torch.as_tensor(idx).long()
-
-        return {'features': features, 'pulsar_data': pulsar_data, 'idx': idx}
-        
 
 
 def collate_fn(batch):
