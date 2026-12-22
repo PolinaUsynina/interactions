@@ -43,6 +43,14 @@ class TrainDataset(Dataset):
             self.dataset[FEATURES].to_numpy())
         self.dataset[[TARGET]] = self.target_scaler.transform(
             self.dataset[[TARGET]].to_numpy())
+            
+        self.pulsar_arr = self.dataset[PULSAR_COLS].to_numpy(dtype=np.float32, copy=True)
+        self.feat_arr   = self.dataset[FEATURES].to_numpy(dtype=np.float32, copy=True)
+
+        aug = self.config.get('augmentation', {})
+        self.target_noise = float(aug.get('target_noise', 0.05))
+        self.feat_noise   = float(aug.get('feat_noise', 0.3))
+        self.n_feat = self.feat_arr.shape[1]
         
 
     #def _read_csv(self, csv_path):
@@ -63,22 +71,22 @@ class TrainDataset(Dataset):
         return len(self.dataset)
 
     def __getitem__(self, idx):
-        aug = self.config.get('augmentation', {})
-
-        row_pulsar = self.dataset[PULSAR_COLS].iloc[idx].to_numpy().copy()
-        row_feat   = self.dataset[FEATURES].iloc[idx].to_numpy().copy()
-
         if self.mode == 'train':
-            target_noise = float(aug.get('target_noise', 0.05))
-            feat_noise   = float(aug.get('feat_noise', 0.3))
-            row_pulsar[1] += target_noise * np.random.randn()
-            row_feat      += feat_noise * np.random.randn(len(row_feat))
+            pulsar = self.pulsar_arr[idx].copy()
+            pulsar[1] += np.float32(self.target_noise * np.random.standard_normal())
 
-        pulsar_data = torch.from_numpy(row_pulsar).to(torch.float32)
-        features    = torch.from_numpy(row_feat).to(torch.float32)
-        idx_t       = torch.as_tensor(idx).long()
+            noise = np.random.standard_normal(self.n_feat).astype(np.float32)
+            noise *= self.feat_noise
+            features = self.feat_arr[idx] + noise
+        else:
+            pulsar = self.pulsar_arr[idx]
+            features = self.feat_arr[idx]
 
-        return {'features': features, 'pulsar_data': pulsar_data, 'idx': idx_t}
+        return {
+            'features':    torch.from_numpy(features),   
+            'pulsar_data': torch.from_numpy(pulsar),     
+            'idx':         torch.as_tensor(idx, dtype=torch.long),
+        }
             
 
 
