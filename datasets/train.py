@@ -7,7 +7,7 @@ from torch.utils.data import Dataset, DataLoader
 from sklearn.preprocessing import RobustScaler, StandardScaler
 
 FEATURES = ['F10.7', 'LST_sin', 'LST_cos',
-            'SML', 'SMU', 'SMR', 'sin_z2', 'day_sin', 'day_cos', 'VTEC', 'b_parallel']
+            'SML', 'SMU', 'SMR', 'sin_z2', 'day_sin', 'day_cos', 'VTEC', 'F10.7_lag81', 'F10.7_lag27']       
 TARGET = 'target3'
 PULSAR_COLS = ['RM_real', TARGET]
 

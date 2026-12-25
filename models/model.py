@@ -7,10 +7,10 @@ class PulsarNet(torch.nn.Module):
         super().__init__()
 
         #define layers
-        self.trend_layer = nn.Linear(11, 1)
+        self.trend_layer = nn.Linear(12, 1)
         self.main_layers = nn.Sequential(  
             
-            nn.Linear(11, 256),
+            nn.Linear(12, 256),
             nn.BatchNorm1d(256),
             nn.ReLU(),
             nn.Linear(256, 128),

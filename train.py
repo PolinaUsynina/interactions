@@ -6,7 +6,7 @@ import sys
 
 import yaml
 from lightning.pytorch import seed_everything, Trainer
-from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor
+from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor, EarlyStopping
 from lightning.pytorch.loggers import TensorBoardLogger
 from lightning.pytorch.utilities import rank_zero_only
 
@@ -108,6 +108,11 @@ def train(config=None, callbacks=None, enable_checkpointing=True,
     monitor = config['checkpoint']['monitor']
     if checkpoint_callback is not None and checkpoint_callback.best_model_score is not None:
         return float(checkpoint_callback.best_model_score)
+        
+    for cb in all_callbacks:
+        if isinstance(cb, EarlyStopping) and cb.best_score is not None:
+            return float(cb.best_score)
+            
     if monitor in trainer.callback_metrics:
         return float(trainer.callback_metrics[monitor])
     raise RuntimeError(
